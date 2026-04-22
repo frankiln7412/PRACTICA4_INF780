@@ -59,10 +59,130 @@ describe('MoviesService', () => {
     repository = module.get<MockRepository<Movie>>(getRepositoryToken(Movie));
   });
 
-  // Prueba 1
   it('El servicio debe estar definido', () => {
     expect(service).toBeDefined();
   });
 
-  // Aquí las pruebas
+  // ==================== SECCIÓN B: PRUEBAS DE search() ====================
+
+  describe('search()', () => {
+    const mockMovies = [
+      {
+        id: 'uuid-1',
+        title: 'Inception',
+        director: 'Christopher Nolan',
+        genre: 'sci-fi',
+        year: 2010,
+        rating: 8.8,
+        synopsis: 'A thief who steals corporate secrets',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      {
+        id: 'uuid-2',
+        title: 'The Godfather',
+        director: 'Francis Ford Coppola',
+        genre: 'drama',
+        year: 1972,
+        rating: 9.2,
+        synopsis: 'The aging patriarch of an organized crime dynasty',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      {
+        id: 'uuid-3',
+        title: 'Interstellar',
+        director: 'Christopher Nolan',
+        genre: 'sci-fi',
+        year: 2014,
+        rating: 8.6,
+        synopsis: 'A team of explorers travel through a wormhole',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+
+    // B1: search() sin filtros debe retornar todas las películas
+    it('B1: search() sin filtros debe retornar todas las películas', async () => {
+      (repository.find as jest.Mock).mockResolvedValue(mockMovies);
+
+      const result = await service.search({});
+
+      expect(repository.find).toHaveBeenCalledWith({ where: {} });
+      expect(result).toEqual(mockMovies);
+      expect(result).toHaveLength(3);
+    });
+
+    // B2: search({ genre: 'drama' }) debe filtrar por género
+    it('B2: search({ genre: "drama" }) debe construir filtro por género', async () => {
+      const dramMovies = [mockMovies[1]];
+      (repository.find as jest.Mock).mockResolvedValue(dramMovies);
+
+      const result = await service.search({ genre: Genre.DRAMA });
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: { genre: 'drama' },
+      });
+      expect(result).toEqual(dramMovies);
+      expect(result).toHaveLength(1);
+    });
+
+    // B3: search({ year: 2010 }) debe filtrar por año
+    it('B3: search({ year: 2010 }) debe construir filtro por año', async () => {
+      const inceptionOnly = [mockMovies[0]];
+      (repository.find as jest.Mock).mockResolvedValue(inceptionOnly);
+
+      const result = await service.search({ year: 2010 });
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: { year: 2010 },
+      });
+      expect(result).toEqual(inceptionOnly);
+    });
+
+    // B4: search({ minRating: 8.0 }) debe usar MoreThanOrEqual
+    it('B4: search({ minRating: 8.0 }) debe usar MoreThanOrEqual de TypeORM', async () => {
+      (repository.find as jest.Mock).mockResolvedValue(mockMovies);
+
+      await service.search({ minRating: 8.0 });
+
+      const callArgs = (repository.find as jest.Mock).mock.calls[0][0];
+      expect(callArgs).toHaveProperty('where');
+      expect(callArgs.where).toHaveProperty('rating');
+      expect(callArgs.where.rating).toBeDefined();
+    });
+
+    // B5: search({ genre, year, minRating }) debe combinar los tres filtros
+    it('B5: search() debe combinar los tres filtros con operador AND', async () => {
+      const filtered = [mockMovies[0]];
+      (repository.find as jest.Mock).mockResolvedValue(filtered);
+
+      const result = await service.search({
+        genre: Genre.SCIFI,
+        year: 2010,
+        minRating: 8.0,
+      });
+
+      const callArgs = (repository.find as jest.Mock).mock.calls[0][0];
+      expect(callArgs.where).toMatchObject({
+        genre: 'sci-fi',
+        year: 2010,
+      });
+      expect(callArgs.where).toHaveProperty('rating');
+      expect(result).toEqual(filtered);
+    });
+
+    // B6: search() debe retornar array vacío si no hay coincidencias
+    it('B6: search() debe retornar array vacío si no hay coincidencias', async () => {
+      (repository.find as jest.Mock).mockResolvedValue([]);
+
+      const result = await service.search({ genre: Genre.HORROR });
+
+      expect(repository.find).toHaveBeenCalledWith({
+        where: { genre: 'horror' },
+      });
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
+    });
+  });
 });

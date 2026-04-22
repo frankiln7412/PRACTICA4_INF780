@@ -12,6 +12,7 @@ const mockMoviesService = {
   findOne: jest.fn(),
   update: jest.fn(),
   remove: jest.fn(),
+  search: jest.fn(),
 };
 
 const movieData = {
@@ -71,5 +72,83 @@ describe('MoviesController (Integration)', () => {
     await app.close();
   });
 
-  // Aquí las pruebas
+  // ==================== SECCIÓN C: PRUEBAS DE INTEGRACIÓN search() ====================
+
+  describe('GET /movies/search', () => {
+    // C1: GET /movies/search sin filtros debe retornar todas las películas
+    it('C1: GET /movies/search retorna array y llama service.search con {}', async () => {
+      mockMoviesService.search.mockResolvedValue([mockMovie]);
+
+      await request(app.getHttpServer())
+        .get('/movies/search')
+        .expect(200)
+        .expect((res) => {
+          expect(Array.isArray(res.body)).toBe(true);
+          expect(mockMoviesService.search).toHaveBeenCalledWith({});
+        });
+    });
+
+    // C2: GET /movies/search?genre=drama debe pasar { genre: 'drama' } al service
+    it('C2: GET /movies/search?genre=drama pasa géneros al service', async () => {
+      mockMoviesService.search.mockResolvedValue([mockMovie]);
+
+      await request(app.getHttpServer())
+        .get('/movies/search?genre=drama')
+        .expect(200)
+        .expect((res) => {
+          expect(mockMoviesService.search).toHaveBeenCalledWith({
+            genre: Genre.DRAMA,
+          });
+        });
+    });
+
+    // C3: GET /movies/search?year=2010&minRating=8.5 convierte strings a números
+    it('C3: GET /movies/search?year=2010&minRating=8.5 convierte query params a números', async () => {
+      mockMoviesService.search.mockResolvedValue([mockMovie]);
+
+      await request(app.getHttpServer())
+        .get('/movies/search?year=2010&minRating=8.5')
+        .expect(200)
+        .expect((res) => {
+          const call = mockMoviesService.search.mock.calls[0][0];
+          expect(typeof call.year).toBe('number');
+          expect(typeof call.minRating).toBe('number');
+          expect(call.year).toBe(2010);
+          expect(call.minRating).toBe(8.5);
+        });
+    });
+
+    // C4: GET /movies/search?genre=invalid retorna HTTP 422
+    it('C4: GET /movies/search?genre=invalid retorna HTTP 422', async () => {
+      await request(app.getHttpServer())
+        .get('/movies/search?genre=invalid')
+        .expect(422)
+        .expect((res) => {
+          expect(res.body).toHaveProperty('message');
+          expect(res.body.statusCode).toBe(422);
+        });
+    });
+
+    // C5: GET /movies/search?year=1500 retorna HTTP 422 (fuera del rango)
+    it('C5: GET /movies/search?year=1500 retorna HTTP 422 (fuera de rango)', async () => {
+      await request(app.getHttpServer())
+        .get('/movies/search?year=1500')
+        .expect(422)
+        .expect((res) => {
+          expect(res.body).toHaveProperty('message');
+          expect(res.body.statusCode).toBe(422);
+        });
+    });
+
+    // C6: GET /movies/search?minRating=11 retorna HTTP 422 (exceede máximo)
+    it('C6: GET /movies/search?minRating=11 retorna HTTP 422 (exceede máximo)', async () => {
+      await request(app.getHttpServer())
+        .get('/movies/search?minRating=11')
+        .expect(422)
+        .expect((res) => {
+          expect(res.body).toHaveProperty('message');
+          expect(res.body.statusCode).toBe(422);
+        });
+    });
+  });
 });
