@@ -6,19 +6,20 @@ import {
   Patch,
   Param,
   Delete,
-  ParseUUIDPipe,
-  HttpCode,
-  HttpStatus,
+  Query,
 } from '@nestjs/common';
 import {
-  ApiTags,
+  ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiResponse,
-  ApiParam,
+  ApiTags,
 } from '@nestjs/swagger';
 import { MoviesService } from './movies.service';
 import { CreateMovieDto } from './dto/create-movie.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
+import { SearchMoviesDto } from './dto/search-movies.dto';
 import { Movie } from './entities/movie.entity';
 
 @ApiTags('movies')
@@ -27,52 +28,91 @@ export class MoviesController {
   constructor(private readonly moviesService: MoviesService) {}
 
   @Post()
+  @ApiCreatedResponse({ type: Movie })
   @ApiOperation({ summary: 'Crear una nueva película' })
-  @ApiResponse({ status: 201, description: 'Película creada exitosamente', type: Movie })
-  @ApiResponse({ status: 422, description: 'Error de validación de datos' })
   create(@Body() createMovieDto: CreateMovieDto): Promise<Movie> {
     return this.moviesService.create(createMovieDto);
   }
 
   @Get()
+  @ApiOkResponse({ type: [Movie] })
   @ApiOperation({ summary: 'Obtener todas las películas' })
-  @ApiResponse({ status: 200, description: 'Lista de películas', type: [Movie] })
   findAll(): Promise<Movie[]> {
     return this.moviesService.findAll();
   }
 
+  // ⭐ NUEVO ENDPOINT: Buscar películas
+  // ⚠️ IMPORTANTE: Este método DEBE estar ANTES de findOne(:id)
+  @Get('search')
+  @ApiOperation({
+    summary: 'Buscar películas con filtros opcionales',
+    description:
+      'Retorna películas que coincidan con los filtros combinados (AND). Todos los parámetros son opcionales.',
+  })
+  @ApiQuery({
+    name: 'genre',
+    required: false,
+    enum: [
+      'action',
+      'comedy',
+      'drama',
+      'horror',
+      'sci-fi',
+      'thriller',
+      'romance',
+      'documentary',
+      'animation',
+    ],
+    description: 'Géneros disponibles',
+    example: 'sci-fi',
+  })
+  @ApiQuery({
+    name: 'year',
+    required: false,
+    type: Number,
+    description: 'Año de producción (1888-2030)',
+    example: 2010,
+  })
+  @ApiQuery({
+    name: 'minRating',
+    required: false,
+    type: Number,
+    description: 'Rating mínimo (0.0-10.0)',
+    example: 8.5,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Array de películas que coinciden con los filtros',
+    type: [Movie],
+  })
+  @ApiResponse({
+    status: 422,
+    description: 'Error de validación en los parámetros',
+  })
+  async search(@Query() filters: SearchMoviesDto): Promise<Movie[]> {
+    return this.moviesService.search(filters);
+  }
+
   @Get(':id')
-  @ApiOperation({ summary: 'Obtener una película por UUID' })
-  @ApiParam({ name: 'id', description: 'UUID de la película' })
-  @ApiResponse({ status: 200, description: 'Película encontrada', type: Movie })
-  @ApiResponse({ status: 400, description: 'UUID con formato inválido' })
-  @ApiResponse({ status: 404, description: 'Película no encontrada' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Movie> {
+  @ApiOkResponse({ type: Movie })
+  @ApiOperation({ summary: 'Obtener una película por ID' })
+  findOne(@Param('id') id: string): Promise<Movie> {
     return this.moviesService.findOne(id);
   }
 
   @Patch(':id')
+  @ApiOkResponse({ type: Movie })
   @ApiOperation({ summary: 'Actualizar parcialmente una película' })
-  @ApiParam({ name: 'id', description: 'UUID de la película' })
-  @ApiResponse({ status: 200, description: 'Película actualizada', type: Movie })
-  @ApiResponse({ status: 400, description: 'UUID con formato inválido' })
-  @ApiResponse({ status: 404, description: 'Película no encontrada' })
-  @ApiResponse({ status: 422, description: 'Error de validación de datos' })
   update(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id') id: string,
     @Body() updateMovieDto: UpdateMovieDto,
   ): Promise<Movie> {
     return this.moviesService.update(id, updateMovieDto);
   }
 
   @Delete(':id')
-  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Eliminar una película' })
-  @ApiParam({ name: 'id', description: 'UUID de la película' })
-  @ApiResponse({ status: 200, description: 'Película eliminada correctamente' })
-  @ApiResponse({ status: 400, description: 'UUID con formato inválido' })
-  @ApiResponse({ status: 404, description: 'Película no encontrada' })
-  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(@Param('id') id: string): Promise<void> {
     return this.moviesService.remove(id);
   }
 }
