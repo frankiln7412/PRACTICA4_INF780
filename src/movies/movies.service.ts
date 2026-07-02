@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, MoreThanOrEqual } from 'typeorm';
 import { Movie } from './entities/movie.entity';
 import { CreateMovieDto } from './dto/create-movie.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
-import { MoreThanOrEqual } from 'typeorm';
 import { SearchMoviesDto } from './dto/search-movies.dto';
+import { FindAllMoviesDto } from './dto/find-all-movies.dto';
 
 @Injectable()
 export class MoviesService {
@@ -19,8 +19,20 @@ export class MoviesService {
     return this.movieRepository.save(movie);
   }
 
-  async findAll(): Promise<Movie[]> {
-    return this.movieRepository.find();
+  async findAll(query: FindAllMoviesDto = {}): Promise<Movie[]> {
+    const qb = this.movieRepository.createQueryBuilder('movie');
+
+    if (query.genre) {
+      qb.andWhere('movie.genre = :genre', { genre: query.genre });
+    }
+    if (query.year) {
+      qb.andWhere('movie.year = :year', { year: query.year });
+    }
+    if (query.rating !== undefined) {
+      qb.andWhere('movie.rating >= :rating', { rating: query.rating });
+    }
+
+    return qb.getMany();
   }
 
   async findOne(id: string): Promise<Movie> {

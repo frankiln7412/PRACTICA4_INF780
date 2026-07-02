@@ -20,6 +20,7 @@ import { MoviesService } from './movies.service';
 import { CreateMovieDto } from './dto/create-movie.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
 import { SearchMoviesDto } from './dto/search-movies.dto';
+import { FindAllMoviesDto } from './dto/find-all-movies.dto';
 import { Movie } from './entities/movie.entity';
 
 @ApiTags('movies')
@@ -36,9 +37,9 @@ export class MoviesController {
 
   @Get()
   @ApiOkResponse({ type: [Movie] })
-  @ApiOperation({ summary: 'Obtener todas las películas' })
-  findAll(): Promise<Movie[]> {
-    return this.moviesService.findAll();
+  @ApiOperation({ summary: 'Obtener todas las películas con filtros opcionales' })
+  findAll(@Query() query: FindAllMoviesDto): Promise<Movie[]> {
+    return this.moviesService.findAll(query);
   }
 
   // ⭐ NUEVO ENDPOINT: Buscar películas
